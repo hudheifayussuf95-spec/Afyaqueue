@@ -26,6 +26,16 @@ export class CreateBookingDto {
   @MinLength(3)
   @MaxLength(200)
   visitReason: string;
+
+  @ApiPropertyOptional({
+    example: 'Samuel Kiprop (Demo Walk-in)',
+    description: 'Walk-in patient name when clinic_staff books on behalf of a patient',
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  walkInPatientName?: string;
 }
 
 export class UpdateBookingNoteDto {

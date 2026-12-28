@@ -227,17 +227,21 @@ export function ClinicsSlotsPage() {
     setBookingFeedback(null);
     try {
       const baseNote = visitReason.trim() || bookingSlot.serviceType;
-      const finalVisitReason =
-        user.role === 'clinic_staff' && assistedPatientName.trim()
-          ? `Booked for ${assistedPatientName.trim()} — ${baseNote}`
-          : baseNote;
+      const bodyPayload: {
+        slotId: string;
+        visitReason: string;
+        walkInPatientName?: string;
+      } = {
+        slotId: bookingSlot._id,
+        visitReason: baseNote,
+      };
+      if (user.role === 'clinic_staff' && assistedPatientName.trim()) {
+        bodyPayload.walkInPatientName = assistedPatientName.trim();
+      }
 
       const created = await apiRequest<Booking>('/bookings', {
         method: 'POST',
-        body: JSON.stringify({
-          slotId: bookingSlot._id,
-          visitReason: finalVisitReason,
-        }),
+        body: JSON.stringify(bodyPayload),
       });
       setBookingFeedback({
         type: 'success',

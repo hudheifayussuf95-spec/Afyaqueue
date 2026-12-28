@@ -45,17 +45,22 @@ export class BookingsService {
       throw new NotFoundException('Appointment slot not found');
     }
 
-    const duplicate = await this.bookingModel
-      .findOne({
-        slotId: slotObjectId,
-        patientId: patientObjectId,
-        status: { $in: [BookingStatus.BOOKED, BookingStatus.CHECKED_IN] },
-      })
-      .lean()
-      .exec();
+    const isStaffAssisted =
+      user.role === UserRole.CLINIC_STAFF && Boolean(dto.walkInPatientName?.trim());
 
-    if (duplicate) {
-      throw new ConflictException('You already have an active booking for this slot');
+    if (!isStaffAssisted) {
+      const duplicate = await this.bookingModel
+        .findOne({
+          slotId: slotObjectId,
+          patientId: patientObjectId,
+          status: { $in: [BookingStatus.BOOKED, BookingStatus.CHECKED_IN] },
+        })
+        .lean()
+        .exec();
+
+      if (duplicate) {
+        throw new ConflictException('You already have an active booking for this slot');
+      }
     }
 
     // Atomic capacity reservation (A1): succeeds only if slot is OPEN and bookedCount < capacity
@@ -88,6 +93,8 @@ export class BookingsService {
         clinicId: reservedSlot.clinicId,
         slotId: slotObjectId,
         queueNumber: reservedSlot.bookedCount,
+        isWalkIn: isStaffAssisted,
+        walkInPatientName: isStaffAssisted ? dto.walkInPatientName!.trim() : null,
         visitReason: dto.visitReason.trim(),
         status: BookingStatus.BOOKED,
         scheduledAt: reservedSlot.scheduledAt,

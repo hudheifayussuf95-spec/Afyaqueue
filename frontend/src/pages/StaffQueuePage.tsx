@@ -337,6 +337,8 @@ export function StaffQueuePage() {
                 const clinic = typeof b.clinicId === 'object' ? b.clinicId : null;
                 const slot = typeof b.slotId === 'object' ? b.slotId : null;
                 const waitVal = waitInputs[b._id] ?? 10;
+                const isWalkIn = Boolean(b.walkInPatientName);
+                const displayName = b.walkInPatientName || patient?.fullName || 'Patient';
 
                 return (
                   <div
@@ -349,10 +351,13 @@ export function StaffQueuePage() {
                       </span>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-sm font-semibold text-[#18181B]">
-                            {patient?.fullName || 'Patient'}
-                          </h2>
+                          <h2 className="text-sm font-semibold text-[#18181B]">{displayName}</h2>
                           <StatusBadge status={b.status} />
+                          {isWalkIn && (
+                            <span className="rounded border border-[#E5E2DA] bg-[#F8F7F4] px-1.5 py-0.5 text-[10px] font-medium text-[#52525B]">
+                              Walk-in · booked by {patient?.fullName || 'staff'}
+                            </span>
+                          )}
                         </div>
                         <p className="mt-0.5 text-xs text-[#52525B]">
                           {clinic?.name} ·{' '}

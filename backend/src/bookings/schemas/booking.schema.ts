@@ -22,6 +22,15 @@ export class Booking {
   @Prop({ type: Number, required: true, min: 1 })
   queueNumber: number;
 
+  /**
+   * Optional patient name recorded when clinic_staff creates a walk-in booking on someone's behalf.
+   */
+  @Prop({ type: Boolean, default: false })
+  isWalkIn: boolean;
+
+  @Prop({ type: String, trim: true, maxlength: 100, default: null })
+  walkInPatientName: string | null;
+
   @Prop({
     required: true,
     trim: true,
@@ -71,13 +80,15 @@ BookingSchema.index(
 // Supports fast "My Bookings" patient lookups sorted by newest scheduled time
 BookingSchema.index({ patientId: 1, scheduledAt: -1 }, { name: 'idx_patient_scheduledAt' });
 
-// Prevents a single patient from holding two active bookings on the same slot
+// Prevents a single patient from holding two active self-bookings on the same slot
+// (allows clinic_staff to book multiple distinct walk-in patients into the same slot)
 BookingSchema.index(
   { slotId: 1, patientId: 1 },
   {
     unique: true,
     name: 'uniq_active_patient_slot',
     partialFilterExpression: {
+      isWalkIn: false,
       status: { $in: [BookingStatus.BOOKED, BookingStatus.CHECKED_IN] },
     },
   },

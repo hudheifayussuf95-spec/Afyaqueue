@@ -64,6 +64,7 @@ export interface Booking {
         status: SlotStatus;
       };
   queueNumber: number;
+  walkInPatientName?: string | null;
   visitReason: string;
   status: BookingStatus;
   scheduledAt: string;
