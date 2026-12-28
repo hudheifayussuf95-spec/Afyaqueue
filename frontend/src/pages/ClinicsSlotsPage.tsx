@@ -23,12 +23,41 @@ import { Booking, Clinic, PaginatedResponse, Slot } from '../types';
 
 const CITY_OPTIONS = ['', 'Nairobi', 'Kisumu', 'Mombasa'];
 
-const QUICK_REASONS = [
-  'Routine blood pressure check',
-  'Immunization card review',
-  'Follow-up wellness check',
-  'Prescription refill queue',
-];
+const SERVICE_NOTE_SUGGESTIONS: Record<string, string[]> = {
+  'Maternal & Child Checkup': [
+    'Maternal & Child Checkup',
+    'Antenatal routine check-in',
+    'Postnatal follow-up visit',
+    'Child growth monitoring',
+  ],
+  Immunization: [
+    'Immunization',
+    'Childhood vaccination schedule',
+    'Immunization card review',
+    'Booster dose check-in',
+  ],
+  'Pharmacy Refill Queue': [
+    'Pharmacy Refill Queue',
+    'Routine prescription pickup',
+    'Monthly medication refill',
+  ],
+  'Routine Screening': [
+    'Routine Screening',
+    'Routine blood pressure check',
+    'General wellness screening',
+  ],
+  'General Outpatient': [
+    'General Outpatient',
+    'Routine blood pressure check',
+    'Follow-up wellness check',
+  ],
+};
+
+function getSuggestionsForService(serviceType: string): string[] {
+  const exact = SERVICE_NOTE_SUGGESTIONS[serviceType];
+  if (exact) return exact;
+  return [serviceType, `${serviceType} — routine check-in`, `${serviceType} — follow-up visit`];
+}
 
 function formatDateHeading(isoDate: string): string {
   const [year, month, day] = isoDate.split('-').map(Number);
@@ -75,6 +104,7 @@ export function ClinicsSlotsPage() {
 
   const [bookingSlot, setBookingSlot] = useState<Slot | null>(null);
   const [visitReason, setVisitReason] = useState('');
+  const [assistedPatientName, setAssistedPatientName] = useState('');
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
   const [bookingFeedback, setBookingFeedback] = useState<{
     type: 'success' | 'error';
@@ -176,6 +206,8 @@ export function ClinicsSlotsPage() {
     }
 
     setBookingSlot(slot);
+    setVisitReason(slot.serviceType);
+    setAssistedPatientName('');
     setBookingFeedback(null);
     setTimeout(() => {
       bookingPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -194,20 +226,30 @@ export function ClinicsSlotsPage() {
     setBookingSubmitting(true);
     setBookingFeedback(null);
     try {
+      const baseNote = visitReason.trim() || bookingSlot.serviceType;
+      const finalVisitReason =
+        user.role === 'clinic_staff' && assistedPatientName.trim()
+          ? `Booked for ${assistedPatientName.trim()} — ${baseNote}`
+          : baseNote;
+
       const created = await apiRequest<Booking>('/bookings', {
         method: 'POST',
         body: JSON.stringify({
           slotId: bookingSlot._id,
-          visitReason: visitReason.trim() || 'General outpatient check-in',
+          visitReason: finalVisitReason,
         }),
       });
       setBookingFeedback({
         type: 'success',
-        message: `Queue #${String(created.queueNumber).padStart(2, '0')} reserved for ${bookingSlot.date}, ${bookingSlot.startTime}–${bookingSlot.endTime}.`,
+        message:
+          user.role === 'clinic_staff'
+            ? `Queue #${String(created.queueNumber).padStart(2, '0')} booked for ${assistedPatientName.trim()} (${bookingSlot.date}, ${bookingSlot.startTime}–${bookingSlot.endTime}).`
+            : `Queue #${String(created.queueNumber).padStart(2, '0')} reserved for ${bookingSlot.date}, ${bookingSlot.startTime}–${bookingSlot.endTime} (${bookingSlot.serviceType}).`,
         booking: created,
       });
       setBookingSlot(null);
       setVisitReason('');
+      setAssistedPatientName('');
       fetchSlots();
     } catch (err) {
       setBookingFeedback({
@@ -326,10 +368,10 @@ export function ClinicsSlotsPage() {
           </div>
           {bookingFeedback.type === 'success' && (
             <Link
-              to="/bookings"
+              to={user?.role === 'clinic_staff' ? '/staff' : '/bookings'}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#0F5149] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0B3F39]"
             >
-              View My Bookings
+              {user?.role === 'clinic_staff' ? 'Open Staff Desk' : 'View My Bookings'}
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           )}
@@ -479,7 +521,9 @@ export function ClinicsSlotsPage() {
               <div className="flex items-start justify-between gap-3 border-b border-[#E5E2DA] pb-3.5">
                 <div>
                   <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#0F5149]">
-                    Confirm reservation
+                    {user.role === 'clinic_staff'
+                      ? 'Assisted booking for a patient'
+                      : 'Confirm reservation'}
                   </p>
                   <h3 className="mt-0.5 text-base font-bold text-[#18181B]">
                     {selectedClinic.name}
@@ -499,18 +543,40 @@ export function ClinicsSlotsPage() {
                 </button>
               </div>
 
+              {user.role === 'clinic_staff' && (
+                <div className="mt-4">
+                  <label
+                    htmlFor="assisted-patient-input"
+                    className="block text-xs font-semibold text-[#18181B]"
+                  >
+                    Patient name (booking on behalf of someone else)
+                  </label>
+                  <input
+                    id="assisted-patient-input"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={assistedPatientName}
+                    onChange={(e) => setAssistedPatientName(e.target.value)}
+                    placeholder="e.g. Samuel Kiprop (Demo Walk-in)"
+                    className="mt-1.5 h-9 w-full rounded-md border border-[#D4D0C5] bg-white px-3 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#0F5149] focus:ring-2 focus:ring-[#0F5149]/15 focus:outline-none"
+                  />
+                </div>
+              )}
+
               <div className="mt-4">
                 <label
                   htmlFor="visit-reason-input"
                   className="block text-xs font-semibold text-[#18181B]"
                 >
-                  Scheduling note
+                  Scheduling note ({bookingSlot.serviceType})
                 </label>
                 <p className="mt-0.5 text-xs text-[#71717A]">
-                  Brief reason for the desk queue (scheduling note only — no real medical records).
+                  Matched to your selected slot service — keep it brief (no real medical records).
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {QUICK_REASONS.map((reason) => (
+                  {getSuggestionsForService(bookingSlot.serviceType).map((reason) => (
                     <button
                       key={reason}
                       type="button"
@@ -533,7 +599,7 @@ export function ClinicsSlotsPage() {
                   maxLength={200}
                   value={visitReason}
                   onChange={(e) => setVisitReason(e.target.value)}
-                  placeholder="Or type a short scheduling note..."
+                  placeholder={`e.g. ${bookingSlot.serviceType}`}
                   className="mt-2.5 h-9 w-full rounded-md border border-[#D4D0C5] bg-white px-3 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#0F5149] focus:ring-2 focus:ring-[#0F5149]/15 focus:outline-none"
                 />
               </div>
@@ -557,9 +623,9 @@ export function ClinicsSlotsPage() {
                   >
                     {bookingSubmitting
                       ? 'Reserving...'
-                      : user
-                        ? 'Reserve Queue Spot'
-                        : 'Sign in to Reserve'}
+                      : user.role === 'clinic_staff'
+                        ? 'Confirm Assisted Booking'
+                        : 'Reserve Queue Spot'}
                   </button>
                 </div>
               </div>
@@ -690,9 +756,11 @@ export function ClinicsSlotsPage() {
                             >
                               {isSelected
                                 ? 'Selected'
-                                : canBook
-                                  ? 'Reserve'
-                                  : 'Unavailable'}
+                                : !canBook
+                                  ? 'Unavailable'
+                                  : user?.role === 'clinic_staff'
+                                    ? 'Book for patient'
+                                    : 'Reserve'}
                             </button>
                           </div>
                         </div>

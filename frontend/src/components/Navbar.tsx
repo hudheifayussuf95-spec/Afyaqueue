@@ -63,9 +63,11 @@ export function Navbar() {
             </NavLink>
             {user && (
               <>
-                <NavLink to="/bookings" className={navLinkClass}>
-                  My Bookings
-                </NavLink>
+                {user.role === 'patient' && (
+                  <NavLink to="/bookings" className={navLinkClass}>
+                    My Bookings
+                  </NavLink>
+                )}
                 {user.role === 'clinic_staff' && (
                   <NavLink to="/staff" className={navLinkClass}>
                     Staff Desk
@@ -146,9 +148,11 @@ export function Navbar() {
             </NavLink>
             {user && (
               <>
-                <NavLink to="/bookings" className={navLinkClass} onClick={() => setMenuOpen(false)}>
-                  My Bookings
-                </NavLink>
+                {user.role === 'patient' && (
+                  <NavLink to="/bookings" className={navLinkClass} onClick={() => setMenuOpen(false)}>
+                    My Bookings
+                  </NavLink>
+                )}
                 {user.role === 'clinic_staff' && (
                   <NavLink to="/staff" className={navLinkClass} onClick={() => setMenuOpen(false)}>
                     Staff Desk

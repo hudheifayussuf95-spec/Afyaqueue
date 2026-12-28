@@ -21,7 +21,7 @@ export function App() {
               <Route
                 path="/bookings"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute allowedRoles={['patient']}>
                     <MyBookingsPage />
                   </ProtectedRoute>
                 }

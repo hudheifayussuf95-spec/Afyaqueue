@@ -1,12 +1,20 @@
-import { Check, CheckCircle2, Plus, UserCheck } from 'lucide-react';
+import { Building2, Check, CheckCircle2, MapPin, Plus, UserCheck } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../api/client';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 import { StatusBadge } from '../components/StatusBadge';
 import { Booking, BookingStatus, Clinic, PaginatedResponse } from '../types';
 
+const DEFAULT_SERVICES = [
+  'General Outpatient',
+  'Maternal & Child Checkup',
+  'Immunization',
+  'Routine Screening',
+  'Pharmacy Refill Queue',
+];
+
 export function StaffQueuePage() {
-  const [tab, setTab] = useState<'queue' | 'slots'>('queue');
+  const [tab, setTab] = useState<'queue' | 'slots' | 'clinics'>('queue');
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [clinicFilter, setClinicFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<BookingStatus | ''>('');
@@ -18,7 +26,7 @@ export function StaffQueuePage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [waitInputs, setWaitInputs] = useState<Record<string, number>>({});
 
-  // Create Slot Form state
+  // Publish Slot Form state
   const [slotClinicId, setSlotClinicId] = useState('');
   const [slotDate, setSlotDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [startTime, setStartTime] = useState('10:00');
@@ -27,16 +35,30 @@ export function StaffQueuePage() {
   const [capacity, setCapacity] = useState(3);
   const [creatingSlot, setCreatingSlot] = useState(false);
 
+  // Add Clinic Form state
+  const [clinicName, setClinicName] = useState('');
+  const [clinicCity, setClinicCity] = useState('Nairobi');
+  const [clinicAddress, setClinicAddress] = useState('');
+  const [clinicAvgMinutes, setClinicAvgMinutes] = useState(15);
+  const [selectedServices, setSelectedServices] = useState<string[]>(['General Outpatient']);
+  const [customService, setCustomService] = useState('');
+  const [weekdayOpen, setWeekdayOpen] = useState('08:00');
+  const [weekdayClose, setWeekdayClose] = useState('17:00');
+  const [creatingClinic, setCreatingClinic] = useState(false);
+
+  const loadClinics = useCallback(async () => {
+    try {
+      const res = await apiRequest<PaginatedResponse<Clinic>>('/clinics?limit=50');
+      setClinics(res.items);
+      setSlotClinicId((prev) => prev || res.items[0]?._id || '');
+    } catch {
+      // Handled gracefully when empty
+    }
+  }, []);
+
   useEffect(() => {
-    apiRequest<PaginatedResponse<Clinic>>('/clinics?limit=50')
-      .then((res) => {
-        setClinics(res.items);
-        if (res.items[0] && !slotClinicId) {
-          setSlotClinicId(res.items[0]._id);
-        }
-      })
-      .catch(() => undefined);
-  }, [slotClinicId]);
+    loadClinics();
+  }, [loadClinics]);
 
   const loadQueue = useCallback(async () => {
     setLoading(true);
@@ -71,6 +93,25 @@ export function StaffQueuePage() {
   }, [bookings]);
 
   const selectedSlotClinic = clinics.find((c) => c._id === slotClinicId);
+
+  const toggleService = (service: string) => {
+    setSelectedServices((prev) =>
+      prev.includes(service)
+        ? prev.length > 1
+          ? prev.filter((s) => s !== service)
+          : prev
+        : [...prev, service],
+    );
+  };
+
+  const handleAddCustomService = () => {
+    const trimmed = customService.trim();
+    if (!trimmed) return;
+    if (!selectedServices.includes(trimmed)) {
+      setSelectedServices((prev) => [...prev, trimmed]);
+    }
+    setCustomService('');
+  };
 
   const handleStatusUpdate = async (
     bookingId: string,
@@ -120,6 +161,39 @@ export function StaffQueuePage() {
     }
   };
 
+  const handleCreateClinic = async (e: FormEvent) => {
+    e.preventDefault();
+    setCreatingClinic(true);
+    setFeedback(null);
+    setError(null);
+    try {
+      const created = await apiRequest<Clinic>('/clinics', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: clinicName.trim(),
+          city: clinicCity.trim(),
+          address: clinicAddress.trim(),
+          services: selectedServices,
+          averageConsultationMinutes: Number(clinicAvgMinutes),
+          openingHours: [{ day: 'Mon-Fri', open: weekdayOpen, close: weekdayClose }],
+        }),
+      });
+      await loadClinics();
+      setSlotClinicId(created._id);
+      setServiceType(created.services[0] || 'General Outpatient');
+      setClinicName('');
+      setClinicAddress('');
+      setFeedback(
+        `Added "${created.name}" (${created.city}). You can now publish appointment slots for it.`,
+      );
+      setTab('slots');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add clinic');
+    } finally {
+      setCreatingClinic(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9">
       {/* Header + Tabs */}
@@ -130,18 +204,18 @@ export function StaffQueuePage() {
               Clinic Staff Console
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#18181B]">
-              Queue Operations & Slot Publishing
+              Queue Operations, Clinics & Slots
             </h1>
             <p className="mt-1 text-sm text-[#52525B]">
-              Advance patients from arrival through completion and open new clinic capacity.
+              Check patients in, register community clinics, and publish open appointment capacity.
             </p>
           </div>
 
-          <div className="inline-flex rounded-md border border-[#E5E2DA] bg-white p-1">
+          <div className="inline-flex flex-wrap rounded-md border border-[#E5E2DA] bg-white p-1">
             <button
               type="button"
               onClick={() => setTab('queue')}
-              className={`rounded px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`rounded px-3 py-1.5 text-xs font-semibold transition ${
                 tab === 'queue'
                   ? 'bg-[#18181B] text-white'
                   : 'text-[#52525B] hover:text-[#18181B]'
@@ -152,7 +226,7 @@ export function StaffQueuePage() {
             <button
               type="button"
               onClick={() => setTab('slots')}
-              className={`inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1 rounded px-3 py-1.5 text-xs font-semibold transition ${
                 tab === 'slots'
                   ? 'bg-[#18181B] text-white'
                   : 'text-[#52525B] hover:text-[#18181B]'
@@ -160,6 +234,18 @@ export function StaffQueuePage() {
             >
               <Plus className="h-3.5 w-3.5" />
               Publish Slot
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('clinics')}
+              className={`inline-flex items-center gap-1 rounded px-3 py-1.5 text-xs font-semibold transition ${
+                tab === 'clinics'
+                  ? 'bg-[#18181B] text-white'
+                  : 'text-[#52525B] hover:text-[#18181B]'
+              }`}
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              Add Clinic
             </button>
           </div>
         </div>
@@ -206,9 +292,8 @@ export function StaffQueuePage() {
         </div>
       )}
 
-      {tab === 'queue' ? (
+      {tab === 'queue' && (
         <section className="mt-5 space-y-4">
-          {/* Toolbar filters */}
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <select
               aria-label="Filter queue by clinic"
@@ -337,7 +422,9 @@ export function StaffQueuePage() {
             </div>
           )}
         </section>
-      ) : (
+      )}
+
+      {tab === 'slots' && (
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form
             onSubmit={handleCreateSlot}
@@ -358,7 +445,14 @@ export function StaffQueuePage() {
                 id="slot-clinic"
                 required
                 value={slotClinicId}
-                onChange={(e) => setSlotClinicId(e.target.value)}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSlotClinicId(id);
+                  const found = clinics.find((c) => c._id === id);
+                  if (found?.services?.[0]) {
+                    setServiceType(found.services[0]);
+                  }
+                }}
                 className="mt-1.5 h-10 w-full rounded-md border border-[#D4D0C5] bg-white px-3 text-sm focus:border-[#0F5149] focus:outline-none"
               >
                 {clinics.map((c) => (
@@ -473,12 +567,221 @@ export function StaffQueuePage() {
                 {slotDate} · {selectedSlotClinic?.name || 'Selected clinic'}
               </p>
               <div className="mt-3 flex items-center justify-between text-[11px] text-[#52525B]">
-                <span>{capacity} of {capacity} open</span>
+                <span>
+                  {capacity} of {capacity} open
+                </span>
                 <span className="font-mono text-[#71717A]">0/{capacity}</span>
               </div>
               <div className="mt-1.5 h-1.5 w-full rounded-full bg-[#F2F0EB]">
                 <div className="h-full w-2 rounded-full bg-[#0F5149]" />
               </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {tab === 'clinics' && (
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <form
+            onSubmit={handleCreateClinic}
+            className="space-y-4 rounded-lg border border-[#E5E2DA] bg-white p-5 sm:p-6 lg:col-span-7"
+          >
+            <div className="border-b border-[#E5E2DA] pb-3">
+              <h2 className="text-base font-bold text-[#18181B]">Register a Community Clinic</h2>
+              <p className="mt-0.5 text-xs text-[#71717A]">
+                Added clinics appear immediately in the Clinics Directory and can receive slots.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label htmlFor="clinic-name" className="block text-xs font-semibold text-[#18181B]">
+                  Clinic name
+                </label>
+                <input
+                  id="clinic-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={clinicName}
+                  onChange={(e) => setClinicName(e.target.value)}
+                  placeholder="e.g. Kawangware Community Health Post (Demo)"
+                  className="mt-1.5 h-10 w-full rounded-md border border-[#D4D0C5] px-3 text-sm focus:border-[#0F5149] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor="clinic-city" className="block text-xs font-semibold text-[#18181B]">
+                  City
+                </label>
+                <input
+                  id="clinic-city"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  value={clinicCity}
+                  onChange={(e) => setClinicCity(e.target.value)}
+                  placeholder="Nairobi"
+                  className="mt-1.5 h-10 w-full rounded-md border border-[#D4D0C5] px-3 text-sm focus:border-[#0F5149] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="clinic-address" className="block text-xs font-semibold text-[#18181B]">
+                Street / Area address (invented demo address)
+              </label>
+              <input
+                id="clinic-address"
+                type="text"
+                required
+                minLength={4}
+                maxLength={200}
+                value={clinicAddress}
+                onChange={(e) => setClinicAddress(e.target.value)}
+                placeholder="e.g. Plot 8, Gitanga Lane, Nairobi (Invented Address)"
+                className="mt-1.5 h-10 w-full rounded-md border border-[#D4D0C5] px-3 text-sm focus:border-[#0F5149] focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="clinic-open" className="block text-xs font-semibold text-[#18181B]">
+                  Mon–Fri opens
+                </label>
+                <input
+                  id="clinic-open"
+                  type="time"
+                  required
+                  value={weekdayOpen}
+                  onChange={(e) => setWeekdayOpen(e.target.value)}
+                  className="mt-1.5 h-10 w-full rounded-md border border-[#D4D0C5] px-3 font-mono text-sm focus:border-[#0F5149] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor="clinic-close" className="block text-xs font-semibold text-[#18181B]">
+                  Mon–Fri closes
+                </label>
+                <input
+                  id="clinic-close"
+                  type="time"
+                  required
+                  value={weekdayClose}
+                  onChange={(e) => setWeekdayClose(e.target.value)}
+                  className="mt-1.5 h-10 w-full rounded-md border border-[#D4D0C5] px-3 font-mono text-sm focus:border-[#0F5149] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor="clinic-avg" className="block text-xs font-semibold text-[#18181B]">
+                  Avg visit (min)
+                </label>
+                <input
+                  id="clinic-avg"
+                  type="number"
+                  required
+                  min={5}
+                  max={120}
+                  value={clinicAvgMinutes}
+                  onChange={(e) => setClinicAvgMinutes(Number(e.target.value))}
+                  className="mt-1.5 h-10 w-full rounded-md border border-[#D4D0C5] px-3 font-mono text-sm focus:border-[#0F5149] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-xs font-semibold text-[#18181B]">
+                Services offered (embedded on clinic record)
+              </span>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {Array.from(new Set([...DEFAULT_SERVICES, ...selectedServices])).map((svc) => {
+                  const active = selectedServices.includes(svc);
+                  return (
+                    <button
+                      key={svc}
+                      type="button"
+                      onClick={() => toggleService(svc)}
+                      className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                        active
+                          ? 'border-[#0F5149] bg-[#EBF5F3] text-[#0F5149]'
+                          : 'border-[#E5E2DA] bg-[#F8F7F4] text-[#52525B] hover:border-[#D4D0C5]'
+                      }`}
+                    >
+                      {svc}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-2.5 flex gap-2">
+                <input
+                  type="text"
+                  value={customService}
+                  onChange={(e) => setCustomService(e.target.value)}
+                  placeholder="Add custom service..."
+                  className="h-9 flex-1 rounded-md border border-[#D4D0C5] px-3 text-xs focus:border-[#0F5149] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomService}
+                  className="h-9 rounded-md border border-[#D4D0C5] bg-white px-3 text-xs font-semibold text-[#18181B] hover:bg-[#F2F0EB]"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={creatingClinic}
+              className="h-10 w-full rounded-md bg-[#0F5149] px-4 text-sm font-semibold text-white transition hover:bg-[#0B3F39] disabled:opacity-60"
+            >
+              {creatingClinic ? 'Adding clinic...' : 'Add Clinic'}
+            </button>
+          </form>
+
+          {/* Live Clinic Directory Preview */}
+          <aside className="rounded-lg border border-[#E5E2DA] bg-[#F2F0EB]/60 p-5 lg:col-span-5">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+              Directory Card Preview
+            </p>
+            <div className="mt-3 rounded-lg border border-[#E5E2DA] bg-white p-4">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="text-sm font-semibold text-[#18181B]">
+                  {clinicName.trim() || 'New Community Clinic'}
+                </h3>
+                <span className="font-mono text-[11px] text-[#71717A]">
+                  {clinicCity.trim() || 'City'}
+                </span>
+              </div>
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-[#52525B]">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#71717A]" />
+                <span>{clinicAddress.trim() || 'Demo clinic address'}</span>
+              </p>
+              <p className="mt-1.5 font-mono text-[11px] text-[#71717A] tabular-nums">
+                Mon-Fri {weekdayOpen}–{weekdayClose} · ~{clinicAvgMinutes} min/visit
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {selectedServices.map((svc) => (
+                  <span
+                    key={svc}
+                    className="rounded bg-[#F2F0EB] px-2 py-0.5 text-[11px] font-medium text-[#52525B]"
+                  >
+                    {svc}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 text-xs text-[#52525B]">
+              <p className="font-semibold text-[#18181B]">Active clinics ({clinics.length})</p>
+              <ul className="mt-2 space-y-1">
+                {clinics.map((c) => (
+                  <li key={c._id} className="flex justify-between gap-2 text-xs">
+                    <span className="truncate">{c.name}</span>
+                    <span className="shrink-0 font-mono text-[11px] text-[#71717A]">{c.city}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </aside>
         </div>
