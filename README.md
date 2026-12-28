@@ -2,6 +2,14 @@
 
 > **SDG Target:** **SDG 3 (Good Health and Well-being) — Target 3.8: Access to essential health services**
 
+## Live Deployment
+
+| Service | URL |
+| :--- | :--- |
+| **Live Web App (Vercel)** | https://afyaqueue-beta.vercel.app |
+| **Live API & Swagger Docs (Render)** | https://afyaqueue-api.onrender.com/api/docs |
+| **Live Health Check (`A9`)** | https://afyaqueue-api.onrender.com/api/health |
+
 ## Problem Statement (C1)
 
 > Patients at small community clinics struggle to plan their day and access timely care because walk-in queues are unmanaged and they cannot see open appointment slots in advance. My MVP lets them browse available clinic slots, book a guaranteed time slot, and follow their queue status while clinic staff manage slot capacity and check patients in. I will know it helps when average wait time from scheduled slot to check-in decreases and booked appointment completion rates improve.

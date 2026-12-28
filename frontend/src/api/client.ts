@@ -1,4 +1,10 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
+function normalizeApiBaseUrl(raw?: string): string {
+  const trimmed = (raw || '/api').trim().replace(/\/+$/, '');
+  if (!trimmed || trimmed === '/api') return '/api';
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+}
+
+const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL as string | undefined);
 
 const ACCESS_TOKEN_KEY = 'afyaqueue_access_token';
 const REFRESH_TOKEN_KEY = 'afyaqueue_refresh_token';
