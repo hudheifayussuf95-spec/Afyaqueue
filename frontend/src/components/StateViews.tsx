@@ -1,13 +1,83 @@
-import { AlertCircle, Inbox, RefreshCw } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 
 export function LoadingState({ label = 'Loading...' }: { label?: string }) {
   return (
     <div
       role="status"
-      className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-center"
+      aria-live="polite"
+      className="rounded-lg border border-[#E5E2DA] bg-white p-6"
     >
-      <div className="h-8 w-8 animate-spin rounded-full border-3 border-teal-200 border-t-teal-600" />
-      <p className="mt-3 text-sm font-medium text-slate-600">{label}</p>
+      <div className="space-y-3">
+        <div className="skeleton-line h-4 w-40 rounded" />
+        <div className="skeleton-line h-3 w-full rounded" />
+        <div className="skeleton-line h-3 w-4/5 rounded" />
+      </div>
+      <p className="mt-4 text-xs font-medium text-[#71717A]">{label}</p>
+    </div>
+  );
+}
+
+export function ClinicListSkeleton() {
+  return (
+    <div role="status" aria-label="Loading clinics" className="divide-y divide-[#E5E2DA] rounded-lg border border-[#E5E2DA] bg-white">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="skeleton-line h-4 w-48 rounded" />
+            <div className="skeleton-line h-4 w-16 rounded" />
+          </div>
+          <div className="skeleton-line h-3 w-64 rounded" />
+          <div className="flex gap-2 pt-1">
+            <div className="skeleton-line h-5 w-24 rounded" />
+            <div className="skeleton-line h-5 w-20 rounded" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SlotGridSkeleton() {
+  return (
+    <div role="status" aria-label="Loading appointment slots" className="space-y-5">
+      {[0, 1].map((group) => (
+        <div key={group} className="space-y-2.5">
+          <div className="skeleton-line h-3.5 w-32 rounded" />
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {[0, 1, 2, 3].map((item) => (
+              <div key={item} className="rounded-lg border border-[#E5E2DA] bg-white p-3.5 space-y-2.5">
+                <div className="flex justify-between">
+                  <div className="skeleton-line h-4 w-28 rounded" />
+                  <div className="skeleton-line h-4 w-14 rounded" />
+                </div>
+                <div className="skeleton-line h-3 w-36 rounded" />
+                <div className="skeleton-line h-1.5 w-full rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function KpiBandSkeleton() {
+  return (
+    <div role="status" aria-label="Loading impact metrics" className="space-y-6">
+      <div className="grid grid-cols-1 divide-y divide-[#E5E2DA] rounded-lg border border-[#E5E2DA] bg-white sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="p-5 space-y-2.5">
+            <div className="skeleton-line h-3 w-24 rounded" />
+            <div className="skeleton-line h-8 w-20 rounded" />
+            <div className="skeleton-line h-3 w-32 rounded" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-lg border border-[#E5E2DA] bg-white p-5 space-y-3">
+        <div className="skeleton-line h-4 w-44 rounded" />
+        <div className="skeleton-line h-8 w-full rounded" />
+        <div className="skeleton-line h-8 w-full rounded" />
+      </div>
     </div>
   );
 }
@@ -22,18 +92,18 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-900"
+      className="rounded-lg border border-rose-200 border-l-3 border-l-rose-600 bg-rose-50/70 p-4 text-rose-950"
     >
       <div className="flex items-start gap-3">
-        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold">Something went wrong</p>
-          <p className="mt-1 text-sm text-rose-700 break-words">{message}</p>
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">Unable to complete request</p>
+          <p className="mt-0.5 text-sm text-rose-800 break-words">{message}</p>
           {onRetry && (
             <button
               type="button"
               onClick={onRetry}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 transition hover:bg-rose-50"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Try again
@@ -55,13 +125,11 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-        <Inbox className="h-5 w-5" />
-      </div>
-      <h3 className="mt-3 text-base font-semibold text-slate-900">{title}</h3>
-      <p className="mt-1 max-w-sm text-sm text-slate-600">{description}</p>
-      {action && <div className="mt-4">{action}</div>}
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[#D4D0C5] bg-white/70 px-6 py-12 text-center">
+      <div className="h-1.5 w-10 rounded-full bg-[#D4D0C5]" aria-hidden="true" />
+      <h3 className="mt-4 text-sm font-semibold text-[#18181B]">{title}</h3>
+      <p className="mt-1 max-w-sm text-sm text-[#52525B]">{description}</p>
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }

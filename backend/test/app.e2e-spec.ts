@@ -206,7 +206,13 @@ describe('AfyaQueue End-to-End API Workflow, RBAC, Concurrency (A1) & Token Rota
       .send({ status: 'COMPLETED' })
       .expect(200);
 
-    const impactRes = await request(server).get('/api/impact/summary').expect(200);
+    // Unauthenticated callers cannot view internal impact telemetry
+    await request(server).get('/api/impact/summary').expect(401);
+
+    const impactRes = await request(server)
+      .get('/api/impact/summary')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .expect(200);
     expect(impactRes.body.totals.totalBookings).toBeGreaterThanOrEqual(1);
     expect(impactRes.body.totals.completedBookings).toBeGreaterThanOrEqual(1);
     expect(impactRes.body.totals.avgWaitTimeMinutes).toBe(9);
