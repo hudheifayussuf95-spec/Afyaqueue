@@ -141,7 +141,3 @@ Query: `bookings.find({ clinicId, status: "BOOKED" }).sort({ scheduledAt: -1 }).
 **Result:** **99.83% fewer documents examined** (`12,000 → 20`) and **6× faster execution** (`18 ms → 3 ms`).
 
 ---
-
-## AI Tools Declaration
-
-AI coding assistance (Antigravity / Gemini) was used to scaffold project boilerplate, refine TypeScript DTOs and Mongoose schemas, draft unit/E2E test structures, and review concurrency and indexing patterns. Every architectural decision, schema relationship, concurrency guard, and React state boundary was reviewed, tested, and verified locally so I can explain and modify every part of the codebase live.
